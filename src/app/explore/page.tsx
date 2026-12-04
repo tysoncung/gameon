@@ -46,6 +46,7 @@ type ExploreGame = {
     sport: string;
     location: string;
     inviteCode: string;
+    timezone?: string;
   } | null;
 };
 

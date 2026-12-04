@@ -35,6 +35,7 @@ type ActivityItem = {
   gameDate: string;
   gameTime: string;
   location: string;
+  timezone?: string;
   capacity?: number;
   confirmed?: number;
 };
