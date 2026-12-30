@@ -5,21 +5,23 @@
 
 interface EnvConfig {
   MONGODB_URI: string;
-  TWILIO_ACCOUNT_SID: string;
-  TWILIO_AUTH_TOKEN: string;
-  TWILIO_WHATSAPP_NUMBER: string;
+  TWILIO_ACCOUNT_SID: string | undefined;
+  TWILIO_AUTH_TOKEN: string | undefined;
+  TWILIO_WHATSAPP_NUMBER: string | undefined;
   CRON_SECRET: string | undefined;
   NODE_ENV: string;
 }
 
-const REQUIRED_VARS = [
-  "MONGODB_URI",
+const REQUIRED_VARS = ["MONGODB_URI"] as const;
+
+// Without the Twilio ones the site still works, but WhatsApp messages can't be sent.
+// They must not be required: a missing one would stop the whole site from deploying.
+const OPTIONAL_VARS = [
   "TWILIO_ACCOUNT_SID",
   "TWILIO_AUTH_TOKEN",
   "TWILIO_WHATSAPP_NUMBER",
+  "CRON_SECRET",
 ] as const;
-
-const OPTIONAL_VARS = ["CRON_SECRET"] as const;
 
 class EnvValidationError extends Error {
   constructor(missing: string[]) {
@@ -61,7 +63,7 @@ export function validateEnv(): EnvConfig {
     throw new EnvValidationError(missing);
   }
 
-  if (warnings.length > 0 && process.env.NODE_ENV !== "production") {
+  if (warnings.length > 0) {
     console.warn(
       `⚠️  Optional env vars not set: ${warnings.join(", ")}. Some features may be limited.`
     );
@@ -75,17 +77,17 @@ export function validateEnv(): EnvConfig {
     );
   }
 
-  const twilioPhone = process.env.TWILIO_WHATSAPP_NUMBER!;
-  if (!twilioPhone.startsWith("+")) {
-    throw new Error(
-      "TWILIO_WHATSAPP_NUMBER must be in E.164 format (e.g. +14155238886)"
+  const twilioPhone = process.env.TWILIO_WHATSAPP_NUMBER;
+  if (twilioPhone && !twilioPhone.startsWith("+")) {
+    console.warn(
+      "⚠️  TWILIO_WHATSAPP_NUMBER must be in E.164 format (e.g. +14155238886). WhatsApp messages will fail."
     );
   }
 
   _config = {
     MONGODB_URI: mongoUri,
-    TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID!,
-    TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN!,
+    TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN,
     TWILIO_WHATSAPP_NUMBER: twilioPhone,
     CRON_SECRET: process.env.CRON_SECRET,
     NODE_ENV: process.env.NODE_ENV || "development",
