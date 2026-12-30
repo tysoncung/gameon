@@ -37,6 +37,10 @@ export function validateTwilioSignature(
   params: Record<string, string>,
   signature: string
 ): boolean {
-  const tw = twilio;
-  return tw.validateRequest(authToken, signature, url, params);
+  // With an empty token anyone could make a matching signature, so refuse everything
+  if (!authToken) {
+    console.error("TWILIO_AUTH_TOKEN is not set, so WhatsApp messages can't be checked and are refused.");
+    return false;
+  }
+  return twilio.validateRequest(authToken, signature, url, params);
 }

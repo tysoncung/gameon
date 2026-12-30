@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Player, Group, Rsvp } from "@/lib/models";
-import { sendWhatsApp } from "@/lib/twilio";
+import { sendWhatsApp, validateTwilioSignature } from "@/lib/twilio";
 import {
   parseCommand,
   getOrCreatePlayer,
@@ -18,8 +18,12 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDB();
     const formData = await req.formData();
+    if (!isFromTwilio(req, formData)) {
+      return new NextResponse("Forbidden", { status: 403 });
+    }
+
+    await connectDB();
     const body = formData.get("Body") as string;
     const from = (formData.get("From") as string || "").replace("whatsapp:", "");
     const profileName = (formData.get("ProfileName") as string) || "Player";
@@ -200,6 +204,22 @@ export async function POST(req: NextRequest) {
     console.error("WhatsApp webhook error:", err);
     return emptyTwiml();
   }
+}
+
+// Twilio signs the exact address it calls together with every field it sends.
+// Vercel puts the address's host in the host header and serves it over https.
+function isFromTwilio(req: NextRequest, formData: FormData): boolean {
+  const proto = req.headers.get("x-forwarded-proto") || "https";
+  const url = `${proto}://${req.headers.get("host")}${req.nextUrl.pathname}${req.nextUrl.search}`;
+  const params = Object.fromEntries(
+    Array.from(formData, ([key, value]) => [key, String(value)])
+  );
+
+  if (validateTwilioSignature(url, params, req.headers.get("x-twilio-signature") || "")) {
+    return true;
+  }
+  console.warn(`WhatsApp webhook refused: no valid Twilio signature for ${url.split("?")[0]}`);
+  return false;
 }
 
 function emptyTwiml() {
