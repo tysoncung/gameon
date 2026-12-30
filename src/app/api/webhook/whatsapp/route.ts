@@ -53,9 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Find the group this phone is associated with
-    const playerRecord = await Player.findOne({ phone: from })
-      .populate("groupId")
-      .lean();
+    const playerRecord = await Player.findOne({ phone: from }).lean();
 
     let groupId: string;
     let playerName: string;
