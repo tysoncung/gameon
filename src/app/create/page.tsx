@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { SPORTS } from "@/lib/utils";
+import { MIN_PIN_LENGTH, SPORTS } from "@/lib/utils";
 import Link from "next/link";
 
 export default function CreateGroup() {
@@ -20,7 +20,7 @@ export default function CreateGroup() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.pin || form.pin.length < 4) return;
+    if (!form.name || !form.pin || form.pin.length < MIN_PIN_LENGTH) return;
 
     setLoading(true);
 
@@ -120,11 +120,11 @@ export default function CreateGroup() {
           </select>
         </Field>
 
-        <Field label="Admin PIN (4+ digits)" required>
+        <Field label={`Admin PIN (${MIN_PIN_LENGTH}+ characters)`} required>
           <input
             type="password"
-            placeholder="1234"
-            minLength={4}
+            placeholder="Choose a PIN"
+            minLength={MIN_PIN_LENGTH}
             value={form.pin}
             onChange={(e) => setForm({ ...form, pin: e.target.value })}
             className="input"

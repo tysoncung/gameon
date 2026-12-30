@@ -3,7 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import { Game, Group, Player } from "@/lib/models";
 import { sendWhatsApp } from "@/lib/twilio";
 import { buildAnnouncementMessage } from "@/lib/whatsapp-bot";
-import { hashPin, formatDate, formatTime } from "@/lib/utils";
+import { requireAdminPin } from "@/lib/pin";
+import { formatDate, formatTime } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,14 +20,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Game not found" }, { status: 404 });
     }
 
-    const group = await Group.findById(game.groupId);
+    const group = await Group.findById(game.groupId).select("+adminPin");
     if (!group) {
       return NextResponse.json({ error: "Group not found" }, { status: 404 });
     }
 
-    if (hashPin(pin) !== group.adminPin) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-    }
+    const denied = await requireAdminPin(req, group, pin);
+    if (denied) return denied;
 
     const players = await Player.find({ groupId: group._id }).lean();
 

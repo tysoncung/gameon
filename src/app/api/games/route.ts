@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Group, Game } from "@/lib/models";
-import { hashPin } from "@/lib/utils";
+import { requireAdminPin } from "@/lib/pin";
 
 // POST /api/games - create a game
 export async function POST(req: NextRequest) {
@@ -14,14 +14,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const group = await Group.findOne({ inviteCode });
+    const group = await Group.findOne({ inviteCode: String(inviteCode) }).select("+adminPin");
     if (!group) {
       return NextResponse.json({ error: "Group not found" }, { status: 404 });
     }
 
-    if (hashPin(pin) !== group.adminPin) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-    }
+    const denied = await requireAdminPin(req, group, pin);
+    if (denied) return denied;
 
     await Game.create({
       groupId: group._id,

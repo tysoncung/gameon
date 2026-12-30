@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Group, Game, Rsvp } from "@/lib/models";
+import { publicGroup } from "@/lib/public-data";
 
 export async function GET(
   _req: NextRequest,
@@ -16,7 +17,7 @@ export async function GET(
 
     const games = await Game.find({ groupId: group._id }).select("_id").lean();
     if (games.length === 0) {
-      return NextResponse.json({ group, stats: [] });
+      return NextResponse.json({ group: publicGroup(group), stats: [] });
     }
 
     const gameIds = games.map((g) => g._id);
@@ -49,7 +50,7 @@ export async function GET(
       })
       .sort((a, b) => b.attendanceRate - a.attendanceRate);
 
-    return NextResponse.json({ group, stats });
+    return NextResponse.json({ group: publicGroup(group), stats });
   } catch (err) {
     console.error("GET stats error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });

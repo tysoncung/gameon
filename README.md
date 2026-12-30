@@ -93,6 +93,19 @@ CRON_SECRET=your_secret
 | `status` | See current headcount |
 | `help` | List all commands |
 
+## Admin PINs
+
+Each group has an admin PIN, set when the group is created. PINs are stored as salted scrypt hashes and are only checked on the server. After 10 wrong guesses, a visitor has to wait 15 minutes.
+
+If an organizer loses their PIN, whoever runs the site can set a new one:
+
+```bash
+node --env-file=.env.local scripts/reset-pins.mjs                 # list groups
+node --env-file=.env.local scripts/reset-pins.mjs --group <code>  # new PIN for one group
+```
+
+Private groups aren't listed on the admin page. Open one there with its invite link.
+
 ## Project Structure
 
 ```

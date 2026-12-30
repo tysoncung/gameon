@@ -23,7 +23,6 @@ type GroupData = {
 type RsvpData = {
   _id: string;
   playerName: string;
-  playerPhone: string | null;
   status: "in" | "out" | "maybe";
   guests: number;
   waitlistPosition: number | null;

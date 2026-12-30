@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Game, Rsvp } from "@/lib/models";
+import { publicRsvp } from "@/lib/public-data";
 
 export async function POST(
   req: NextRequest,
@@ -59,7 +60,7 @@ export async function POST(
 
     // Re-fetch rsvps
     const rsvps = await Rsvp.find({ gameId }).sort({ createdAt: 1 }).lean();
-    return NextResponse.json({ rsvps });
+    return NextResponse.json({ rsvps: rsvps.map(publicRsvp) });
   } catch (err) {
     console.error("POST rsvp error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });

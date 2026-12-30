@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { formatDate, formatTime, hashPin } from "@/lib/utils";
+import { formatDate, formatTime } from "@/lib/utils";
 
 type GroupData = {
   _id: string;
@@ -10,7 +10,6 @@ type GroupData = {
   sport: string;
   location: string;
   inviteCode: string;
-  adminPin: string;
 };
 
 type GameData = {
@@ -39,6 +38,8 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [pin, setPin] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
+  const [checkingPin, setCheckingPin] = useState(false);
+  const [inviteInput, setInviteInput] = useState("");
   const [announcing, setAnnouncing] = useState<string | null>(null);
   const [announceResult, setAnnounceResult] = useState<string | null>(null);
 
@@ -62,14 +63,43 @@ export default function AdminDashboard() {
     setGames(data.games || []);
   }, []);
 
-  const authenticate = () => {
-    if (!selectedGroup) return;
-    if (hashPin(pin) === selectedGroup.adminPin) {
-      setAuthenticated(true);
-      loadRsvpFeed();
-    } else {
-      alert("Invalid PIN");
+  // Private groups aren't listed, so their admins open them by invite link or code
+  const openByInvite = async () => {
+    const code = inviteInput.trim().replace(/^.*\/g\//, "").split(/[/?#]/)[0];
+    if (!code) return;
+    try {
+      const res = await fetch(`/api/groups/${encodeURIComponent(code)}`);
+      const data = await res.json();
+      if (data.group) {
+        await selectGroup(data.group);
+      } else {
+        alert("Group not found");
+      }
+    } catch {
+      alert("Network error");
     }
+  };
+
+  const authenticate = async () => {
+    if (!selectedGroup || !pin || checkingPin) return;
+    setCheckingPin(true);
+    try {
+      const res = await fetch(`/api/groups/${selectedGroup.inviteCode}/verify-pin`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin }),
+      });
+      if (res.ok) {
+        setAuthenticated(true);
+        loadRsvpFeed();
+      } else {
+        const data = await res.json();
+        alert(data.error || "Invalid PIN");
+      }
+    } catch {
+      alert("Network error");
+    }
+    setCheckingPin(false);
   };
 
   const loadRsvpFeed = useCallback(async () => {
@@ -156,6 +186,24 @@ export default function AdminDashboard() {
               ))}
             </div>
           )}
+
+          <h2 className="mb-3 mt-8 text-lg font-semibold text-[#a3a3a3]">Private Group</h2>
+          <div className="flex gap-3">
+            <input
+              type="text"
+              value={inviteInput}
+              onChange={(e) => setInviteInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && openByInvite()}
+              placeholder="Invite link or code"
+              className="input max-w-xs"
+            />
+            <button
+              onClick={openByInvite}
+              className="rounded-xl bg-[#10b981] px-6 py-3 font-semibold text-white transition hover:bg-[#059669]"
+            >
+              Open
+            </button>
+          </div>
         </div>
       ) : !authenticated ? (
         <div>
@@ -177,9 +225,10 @@ export default function AdminDashboard() {
             />
             <button
               onClick={authenticate}
-              className="rounded-xl bg-[#10b981] px-6 py-3 font-semibold text-white transition hover:bg-[#059669]"
+              disabled={checkingPin}
+              className="rounded-xl bg-[#10b981] px-6 py-3 font-semibold text-white transition hover:bg-[#059669] disabled:opacity-50"
             >
-              Unlock
+              {checkingPin ? "Checking..." : "Unlock"}
             </button>
           </div>
         </div>

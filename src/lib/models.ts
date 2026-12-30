@@ -7,7 +7,7 @@ export interface IGroup extends Document {
   defaultCapacity: number;
   location: string;
   inviteCode: string;
-  adminPin: string;
+  adminPin: string; // not loaded unless a query asks with .select("+adminPin")
   isPublic: boolean;
   timezone: string; // e.g. "Australia/Perth"
   createdAt: Date;
@@ -19,7 +19,7 @@ const GroupSchema = new Schema<IGroup>({
   defaultCapacity: { type: Number, required: true, default: 10 },
   location: { type: String, default: "" },
   inviteCode: { type: String, required: true, unique: true },
-  adminPin: { type: String, required: true },
+  adminPin: { type: String, required: true, select: false },
   isPublic: { type: Boolean, default: false },
   timezone: { type: String, required: true, default: "Australia/Perth" },
   createdAt: { type: Date, default: Date.now },
@@ -161,6 +161,23 @@ ProfileSchema.index({ name: 1 });
 ProfileSchema.index({ phone: 1 }, { unique: true, sparse: true });
 ProfileSchema.index({ "sports.name": 1 });
 
+// --- PinAttempt ---
+// Counts admin PIN guesses per group, and per visitor to a group
+export interface IPinAttempt {
+  _id: string;
+  count: number;
+  resetAt: Date;
+}
+
+const PinAttemptSchema = new Schema<IPinAttempt>({
+  _id: { type: String, required: true },
+  count: { type: Number, required: true },
+  resetAt: { type: Date, required: true },
+});
+
+// MongoDB deletes a counter once its window has ended
+PinAttemptSchema.index({ resetAt: 1 }, { expireAfterSeconds: 0 });
+
 // --- Indexes ---
 
 // Group: lookup by inviteCode (unique already), filter by isPublic + sport
@@ -188,3 +205,4 @@ export const Player: Model<IPlayer> = mongoose.models.Player || mongoose.model<I
 export const Reminder: Model<IReminder> = mongoose.models.Reminder || mongoose.model<IReminder>("Reminder", ReminderSchema);
 export const Profile: Model<IProfile> = mongoose.models.Profile || mongoose.model<IProfile>("Profile", ProfileSchema);
 export const OptOut: Model<IOptOut> = mongoose.models.OptOut || mongoose.model<IOptOut>("OptOut", OptOutSchema);
+export const PinAttempt: Model<IPinAttempt> = mongoose.models.PinAttempt || mongoose.model<IPinAttempt>("PinAttempt", PinAttemptSchema);

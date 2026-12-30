@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { OptOut, Group } from "@/lib/models";
-import { hashPin } from "@/lib/utils";
+import { OptOut, Group, Player } from "@/lib/models";
+import { requireAdminPin } from "@/lib/pin";
 
 // GET /api/optouts?groupId=xxx&pin=xxx
-// Returns list of opted-out phones for a group (admin only)
+// Returns the group's own players who opted out (admin only)
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const groupId = searchParams.get("groupId");
@@ -17,17 +17,19 @@ export async function GET(req: NextRequest) {
   try {
     await connectDB();
 
-    const group = await Group.findById(groupId).lean();
+    const group = await Group.findById(groupId).select("+adminPin").lean();
     if (!group) {
       return NextResponse.json({ error: "Group not found" }, { status: 404 });
     }
 
-    if (hashPin(pin) !== group.adminPin) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-    }
+    const denied = await requireAdminPin(req, group, pin);
+    if (denied) return denied;
 
+    // A global opt-out (groupId: null) can be anyone's, so only show this group's players.
+    // Otherwise anyone could create a group and read every opted-out number.
+    const phones = await Player.find({ groupId }).distinct("phone");
     const optOuts = await OptOut.find({
-      $or: [{ groupId: null }, { groupId }],
+      $or: [{ groupId: null, phone: { $in: phones } }, { groupId }],
     })
       .sort({ optedOutAt: -1 })
       .lean();
@@ -53,24 +55,25 @@ export async function DELETE(req: NextRequest) {
     const body = await req.json();
     const { phone, groupId, pin } = body;
 
-    if (!phone || !groupId || !pin) {
+    if (typeof phone !== "string" || !phone || !groupId || !pin) {
       return NextResponse.json({ error: "phone, groupId, and pin required" }, { status: 400 });
     }
 
     await connectDB();
 
-    const group = await Group.findById(groupId).lean();
+    const group = await Group.findById(groupId).select("+adminPin").lean();
     if (!group) {
       return NextResponse.json({ error: "Group not found" }, { status: 404 });
     }
 
-    if (hashPin(pin) !== group.adminPin) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-    }
+    const denied = await requireAdminPin(req, group, pin);
+    if (denied) return denied;
 
+    // Only undo a global opt-out for one of this group's own players
+    const isPlayer = await Player.exists({ groupId, phone });
     await OptOut.deleteMany({
       phone,
-      $or: [{ groupId: null }, { groupId }],
+      groupId: isPlayer ? { $in: [null, groupId] } : groupId,
     });
 
     return NextResponse.json({ success: true, message: `${phone} re-subscribed` });

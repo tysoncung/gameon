@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Group, Game } from "@/lib/models";
-import { hashPin } from "@/lib/utils";
+import { requireAdminPin } from "@/lib/pin";
+import { publicGroup } from "@/lib/public-data";
 
 export async function GET(
   _req: NextRequest,
@@ -19,7 +20,7 @@ export async function GET(
       .sort({ date: 1, time: 1 })
       .lean();
 
-    return NextResponse.json({ group, games });
+    return NextResponse.json({ group: publicGroup(group), games });
   } catch (err) {
     console.error("GET group error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -41,14 +42,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Admin PIN required" }, { status: 400 });
     }
 
-    const group = await Group.findOne({ inviteCode });
+    const group = await Group.findOne({ inviteCode }).select("+adminPin");
     if (!group) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    if (hashPin(pin) !== group.adminPin) {
-      return NextResponse.json({ error: "Invalid PIN" }, { status: 403 });
-    }
+    const denied = await requireAdminPin(req, group, pin);
+    if (denied) return denied;
 
     if (typeof isPublic === "boolean") {
       group.isPublic = isPublic;

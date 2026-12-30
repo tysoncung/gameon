@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Group } from "@/lib/models";
-import { hashPin, generateInviteCode } from "@/lib/utils";
+import { hashPin } from "@/lib/pin";
+import { publicGroup } from "@/lib/public-data";
+import { generateInviteCode, MIN_PIN_LENGTH } from "@/lib/utils";
 
-// GET /api/groups - list all groups
+// GET /api/groups - list public groups. Private groups are reached by invite code only.
 export async function GET() {
   try {
     await connectDB();
-    const groups = await Group.find().sort({ createdAt: -1 }).lean();
-    return NextResponse.json(groups);
+    const groups = await Group.find({ isPublic: true }).sort({ createdAt: -1 }).lean();
+    return NextResponse.json(groups.map(publicGroup));
   } catch (err) {
     console.error("GET /api/groups error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -22,8 +24,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { name, sport, defaultCapacity, location, pin, isPublic } = body;
 
-    if (!name || !pin || pin.length < 4) {
-      return NextResponse.json({ error: "Name and PIN (4+ chars) required" }, { status: 400 });
+    if (!name || typeof pin !== "string" || pin.length < MIN_PIN_LENGTH) {
+      return NextResponse.json(
+        { error: `Name and PIN (${MIN_PIN_LENGTH}+ characters) required` },
+        { status: 400 }
+      );
     }
 
     const inviteCode = generateInviteCode();
@@ -33,7 +38,7 @@ export async function POST(req: NextRequest) {
       defaultCapacity: defaultCapacity || 10,
       location: location || "",
       inviteCode,
-      adminPin: hashPin(pin),
+      adminPin: await hashPin(pin),
       isPublic: isPublic !== false,
     });
 

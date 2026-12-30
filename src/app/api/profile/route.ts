@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { Profile } from "@/lib/models";
+import { publicProfile } from "@/lib/public-data";
 
 // GET /api/profile?id=xxx or ?name=xxx
 export async function GET(req: NextRequest) {
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ profile });
+    return NextResponse.json({ profile: publicProfile(profile) });
   } catch (err) {
     console.error("GET profile error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ profile, isNew: !profile.updatedAt });
+    return NextResponse.json({ profile: publicProfile(profile), isNew: !profile.updatedAt });
   } catch (err) {
     console.error("POST profile error:", err);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
